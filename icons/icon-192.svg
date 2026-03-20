@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="38" fill="#1a1a2e"/>
+  <!-- Grid lines -->
+  <line x1="20" y1="152" x2="172" y2="152" stroke="#2d3561" stroke-width="1.5"/>
+  <line x1="20" y1="120" x2="172" y2="120" stroke="#2d3561" stroke-width="1"/>
+  <line x1="20" y1="88" x2="172" y2="88" stroke="#2d3561" stroke-width="1"/>
+  <line x1="20" y1="56" x2="172" y2="56" stroke="#2d3561" stroke-width="1"/>
+  <!-- Area fill -->
+  <polygon points="20,140 55,115 85,128 118,82 148,65 172,52 172,152 20,152" fill="url(#grad1)" opacity="0.25"/>
+  <!-- Chart line -->
+  <polyline points="20,140 55,115 85,128 118,82 148,65 172,52"
+    fill="none" stroke="url(#lineGrad)" stroke-width="7"
+    stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Endpoint dot -->
+  <circle cx="172" cy="52" r="7" fill="#00f2fe"/>
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4facfe;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#4facfe;stop-opacity:0"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#4facfe"/>
+      <stop offset="100%" style="stop-color:#00f2fe"/>
+    </linearGradient>
+  </defs>
+</svg>

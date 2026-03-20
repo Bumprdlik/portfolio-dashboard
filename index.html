@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Trading 212 Portfolio Dashboard – sledujte svá investice v reálném čase">
+  <meta name="theme-color" content="#1a1a2e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="P212">
+  <title>Portfolio 212</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-512.svg">
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+
+  <!-- ── Onboarding Modal ──────────────────────────────────────────────────── -->
+  <div id="onboarding-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <div class="modal-content">
+      <div style="text-align:center;margin-bottom:20px;">
+        <img src="/icons/icon-192.svg" alt="" width="56" height="56" style="margin:0 auto 12px;border-radius:12px;">
+        <h2 id="onboarding-title">Vítejte v Portfolio 212</h2>
+        <p>Zadejte své Trading 212 API přihlašovací údaje.<br>
+           Data jsou uložena pouze lokálně v prohlížeči.</p>
+      </div>
+      <form id="onboarding-form" novalidate>
+        <div class="form-group">
+          <label for="api-key">API Klíč</label>
+          <input type="text" id="api-key" placeholder="Váš Trading 212 API klíč"
+                 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" required>
+          <p class="form-hint">Nastavení → API (Beta) → Create key</p>
+        </div>
+        <div class="form-group">
+          <label for="api-secret">API Secret <span style="color:var(--text-muted);font-weight:400">(volitelný)</span></label>
+          <input type="password" id="api-secret" placeholder="Secret (pokud vyžadován)"
+                 autocomplete="off">
+          <p class="form-hint">Nechte prázdné, pokud T212 používá jen API klíč jako Bearer token.</p>
+        </div>
+        <div class="form-group">
+          <label for="proxy-url">CORS Proxy URL <span style="color:var(--text-muted);font-weight:400">(doporučeno)</span></label>
+          <input type="url" id="proxy-url" placeholder="https://your-worker.workers.dev"
+                 autocomplete="off">
+          <p class="form-hint">URL Cloudflare Workeru. Bez proxy nebudou API volání fungovat v prohlížeči kvůli CORS.</p>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">Připojit portfolio</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Settings Modal ───────────────────────────────────────────────────── -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="settings-title">Nastavení</h2>
+        <button class="modal-close" id="close-settings" aria-label="Zavřít nastavení">×</button>
+      </div>
+      <form id="settings-form" novalidate>
+        <div class="form-group">
+          <label for="settings-api-key">API Klíč</label>
+          <input type="text" id="settings-api-key" autocomplete="off" autocorrect="off"
+                 autocapitalize="off" spellcheck="false">
+        </div>
+        <div class="form-group">
+          <label for="settings-api-secret">API Secret</label>
+          <input type="password" id="settings-api-secret" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="settings-proxy-url">CORS Proxy URL</label>
+          <input type="url" id="settings-proxy-url" autocomplete="off">
+        </div>
+        <div class="form-actions">
+          <button type="button" id="clear-data-btn" class="btn-danger">Smazat vše</button>
+          <button type="submit" class="btn-primary">Uložit nastavení</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ── Toast notifikace ──────────────────────────────────────────────────── -->
+  <div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- ── Hlavní aplikace ───────────────────────────────────────────────────── -->
+  <div id="app" class="hidden">
+
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <h1>Portfolio 212</h1>
+        <span id="last-update" class="last-update" aria-live="polite"></span>
+      </div>
+      <div class="header-right">
+        <span id="offline-badge" class="badge badge-warning hidden" role="status">Offline</span>
+        <button id="install-btn" aria-label="Nainstalovat aplikaci">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 15V3M8 11l4 4 4-4M2 17l.621 2.485A2 2 0 004.561 21h14.878a2 2 0 001.94-1.515L22 17"/>
+          </svg>
+          Instalovat
+        </button>
+        <button id="theme-toggle" class="btn-icon" aria-label="Přepnout téma"></button>
+        <button id="refresh-btn" class="btn-icon" aria-label="Obnovit data">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="23 4 23 10 17 10"/>
+            <polyline points="1 20 1 14 7 14"/>
+            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+          </svg>
+        </button>
+        <button id="settings-btn" class="btn-icon" aria-label="Nastavení" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="app-content">
+
+      <!-- Metric Cards -->
+      <section class="metrics-grid" aria-label="Přehled portfolia">
+        <div class="metric-card">
+          <div class="metric-label">Hodnota portfolia</div>
+          <div class="metric-value skeleton" id="portfolio-value">—</div>
+          <div class="metric-change" id="portfolio-change">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Celkový výnos</div>
+          <div class="metric-value skeleton" id="total-return">—</div>
+          <div class="metric-change" id="total-return-pct">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Dividendy YTD</div>
+          <div class="metric-value skeleton" id="dividends-ytd">—</div>
+          <div class="metric-change" id="dividends-ytd-count">—</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Počet pozic</div>
+          <div class="metric-value skeleton" id="positions-count">—</div>
+          <div class="metric-change" id="positions-detail">—</div>
+        </div>
+      </section>
+
+      <!-- Performance Chart -->
+      <section class="chart-section">
+        <div class="chart-card">
+          <div class="section-header">
+            <h2>Vývoj portfolia</h2>
+            <div class="chart-controls" role="group" aria-label="Časové období">
+              <button class="period-btn active" data-period="1M">1M</button>
+              <button class="period-btn" data-period="3M">3M</button>
+              <button class="period-btn" data-period="6M">6M</button>
+              <button class="period-btn" data-period="1Y">1R</button>
+              <button class="period-btn" data-period="ALL">Vše</button>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="performance-chart" role="img" aria-label="Vývoj hodnoty portfolia v čase"></canvas>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- Positions Table -->
+      <section>
+        <div class="section-header">
+          <h2>Pozice</h2>
+          <input type="search" id="positions-search" placeholder="Hledat ticker nebo název..."
+                 aria-label="Vyhledat pozici">
+        </div>
+        <div class="table-wrapper" role="region" aria-label="Tabulka pozic" tabindex="0">
+          <table id="positions-table">
+            <thead>
+              <tr>
+                <th scope="col">Ticker</th>
+                <th scope="col">Název</th>
+                <th scope="col">Množství</th>
+                <th scope="col">Cena</th>
+                <th scope="col">Hodnota</th>
+                <th scope="col">P/L</th>
+                <th scope="col">P/L %</th>
+                <th scope="col">Váha</th>
+              </tr>
+            </thead>
+            <tbody id="positions-tbody">
+              <tr><td colspan="8" class="empty-state">Načítám pozice...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ETF Overlap -->
+      <section>
+        <div class="section-header">
+          <h2>ETF překryv – skutečná expozice</h2>
+          <button id="refresh-etf-btn" class="btn-secondary">Načíst ETF data</button>
+        </div>
+        <div class="overlap-legend">
+          <span><span class="legend-dot" style="background:var(--accent)"></span>Přímá pozice</span>
+          <span><span class="legend-dot" style="background:var(--success)"></span>Přes ETF</span>
+        </div>
+        <div style="margin-top:12px;">
+          <div class="etf-table-wrapper" role="region" aria-label="Tabulka ETF překryvů" tabindex="0">
+            <table id="etf-overlap-table">
+              <thead>
+                <tr>
+                  <th scope="col">Akcie / ETF</th>
+                  <th scope="col">Přímá pozice</th>
+                  <th scope="col">Přes ETF</th>
+                  <th scope="col">Celková expozice</th>
+                  <th scope="col">Rozpad</th>
+                </tr>
+              </thead>
+              <tbody id="etf-overlap-tbody">
+                <tr><td colspan="5" class="empty-state">Klikněte "Načíst ETF data" pro zobrazení skutečné expozice.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dividends – skryté, zobrazí se automaticky pokud jsou data -->
+      <section id="dividends-section" class="hidden">
+        <div class="chart-card">
+          <div class="section-header">
+            <h2>Měsíční dividendy</h2>
+          </div>
+          <div class="chart-container" style="height:240px;">
+            <canvas id="dividends-chart" role="img" aria-label="Sloupcový graf měsíčních dividend"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /.app-content -->
+  </div><!-- /#app -->
+
+  <!-- Chart.js z CDN (SRI hash pro bezpečnost) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <script type="module" src="/src/app.js"></script>
+
+  <!-- PWA install prompt -->
+  <script>
+    let deferredPrompt;
+    const installBtn = document.getElementById('install-btn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn?.classList.add('visible');
+    });
+
+    installBtn?.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') installBtn.classList.remove('visible');
+      deferredPrompt = null;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBtn?.classList.remove('visible');
+      deferredPrompt = null;
+    });
+  </script>
+
+</body>
+</html>
