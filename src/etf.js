@@ -121,45 +121,59 @@ function parseCSVLine(line) {
 export async function fetchETFHoldings(ticker) {
   const upperTicker = ticker.toUpperCase();
 
-  // Kontrola cache
+  // Kontrola in-memory cache
   const cached = _holdingsCache.get(upperTicker);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    console.log(`[ETF] ${upperTicker}: ✅ cache hit (in-memory), ${cached.holdings.length} položek`);
     return cached.holdings;
   }
 
-  // Nejprve zkusíme localStorage (přežije refresh)
+  // Zkusíme localStorage (přežije refresh)
   const lsKey = `p212_etf_${upperTicker}`;
   const lsCached = tryLoadFromLocalStorage(lsKey);
   if (lsCached) {
+    console.log(`[ETF] ${upperTicker}: ✅ cache hit (localStorage), ${lsCached.holdings.length} položek`);
     _holdingsCache.set(upperTicker, lsCached);
     return lsCached.holdings;
   }
 
   const csvUrl = ETF_CATALOG[upperTicker];
   if (!csvUrl) {
-    console.warn(`[ETF] Neznámý ETF ticker: ${upperTicker}. Přidejte URL do ETF_CATALOG.`);
+    console.warn(`[ETF] ${upperTicker}: ❌ ticker není v ETF_CATALOG – přidejte CSV URL`);
     return [];
   }
 
   if (!PROXY_URL) {
-    console.warn('[ETF] PROXY_URL není nastavena. ETF data nemohou být načtena kvůli CORS.');
+    console.warn(`[ETF] ${upperTicker}: ❌ PROXY_URL není nastavena – bez proxy selže CORS`);
     return [];
   }
 
   try {
-    // Vanguard vrací XLSX – zatím podporujeme jen CSV
     if (csvUrl.includes('.xlsx')) {
-      console.warn(`[ETF] ${upperTicker}: Vanguard XLSX formát není podporován. Přispějte CSV URL.`);
+      console.warn(`[ETF] ${upperTicker}: ❌ Vanguard XLSX není podporován (potřebujeme CSV)`);
       return [];
     }
 
     const proxyUrl = `${PROXY_URL}?url=${encodeURIComponent(csvUrl)}`;
+    console.log(`[ETF] ${upperTicker}: 🌐 Stahuji CSV přes proxy…`);
+    console.log(`   proxy URL: ${proxyUrl}`);
+    console.log(`   zdroj CSV: ${csvUrl}`);
+
     const response = await fetch(proxyUrl);
+    console.log(`[ETF] ${upperTicker}: HTTP ${response.status} ${response.statusText}`);
 
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     const text = await response.text();
+    console.log(`[ETF] ${upperTicker}: staženo ${text.length} znaků CSV`);
+
     const holdings = parseISharesCSV(text);
+    console.log(`[ETF] ${upperTicker}: naparsováno ${holdings.length} holdings`);
+    if (holdings.length > 0) {
+      console.log(`[ETF] ${upperTicker}: top 5 pozic:`, holdings.slice(0, 5).map(
+        (h) => `${h.ticker} (${(h.weight * 100).toFixed(2)} %)`
+      ).join(', '));
+    }
 
     const entry = { holdings, fetchedAt: Date.now() };
     _holdingsCache.set(upperTicker, entry);
@@ -167,7 +181,7 @@ export async function fetchETFHoldings(ticker) {
 
     return holdings;
   } catch (err) {
-    console.error(`[ETF] Chyba načítání ${upperTicker}:`, err.message);
+    console.error(`[ETF] ${upperTicker}: ❌ Chyba:`, err.message);
     return [];
   }
 }
@@ -182,6 +196,15 @@ export async function fetchETFHoldings(ticker) {
  */
 export function calculateOverlap(positions, etfHoldingsMap) {
   const totalPortfolioValue = positions.reduce((s, p) => s + (p.currentValue ?? 0), 0);
+
+  console.group('[ETF] calculateOverlap');
+  console.log(`Celková hodnota portfolia (EUR): ${totalPortfolioValue.toFixed(2)}`);
+  console.log(`ETF s načtenými daty: ${etfHoldingsMap.size} (${[...etfHoldingsMap.keys()].join(', ') || 'žádné'})`);
+  if (etfHoldingsMap.size === 0) {
+    console.warn('⚠️  Žádná ETF data – tabulka překryvu bude prázdná nebo jen přímé pozice.');
+  }
+  console.groupEnd();
+
   if (totalPortfolioValue === 0) return [];
 
   // Indexujeme pozice pro rychlé vyhledávání
@@ -260,7 +283,20 @@ export async function fetchAllETFHoldings(positions) {
   const etfMap = new Map();
   const knownTickers = new Set(Object.keys(ETF_CATALOG));
 
+  console.group('[ETF] fetchAllETFHoldings – hledám ETF v portfoliu');
+  console.log('ETF_CATALOG obsahuje tickery:', [...knownTickers].join(', '));
+  console.log('Tickery v portfoliu:', positions.map((p) => p.ticker).join(', '));
+
   const etfPositions = positions.filter((p) => knownTickers.has(p.ticker?.toUpperCase()));
+
+  if (etfPositions.length === 0) {
+    console.warn('⚠️  Žádná pozice neodpovídá tickerům v ETF_CATALOG!');
+    console.warn('   Vaše portfolio obsahuje WisdomTree AutoInvest ETF (suffix _EQ), která v katalogu nejsou.');
+    console.warn('   Chcete-li ETF překryv, přidejte URL CSV do ETF_CATALOG v src/etf.js.');
+  } else {
+    console.log('✅ ETF pozice nalezeny:', etfPositions.map((p) => p.ticker).join(', '));
+  }
+  console.groupEnd();
 
   await Promise.allSettled(
     etfPositions.map(async (pos) => {

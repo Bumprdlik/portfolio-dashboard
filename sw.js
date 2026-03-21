@@ -3,7 +3,7 @@
  * Strategie: cache-first pro statické assety, network-first pro API.
  */
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const STATIC_CACHE = `p212-static-${CACHE_VERSION}`;
 const API_CACHE = `p212-api-${CACHE_VERSION}`;
 

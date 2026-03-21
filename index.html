@@ -175,12 +175,30 @@
               <tr>
                 <th scope="col">Ticker</th>
                 <th scope="col">Název</th>
-                <th scope="col">Množství</th>
-                <th scope="col">Cena</th>
-                <th scope="col">Hodnota</th>
-                <th scope="col">P/L</th>
-                <th scope="col">P/L %</th>
-                <th scope="col">Váha</th>
+                <th scope="col">
+                  Množství
+                  <span class="th-tooltip" data-tooltip="Kolik kusů (nebo zlomků) tohoto ETF vlastníte. Trading 212 umožňuje nakupovat i části jednoho kusu – proto může být číslo desetinné.">ⓘ</span>
+                </th>
+                <th scope="col">
+                  Cena
+                  <span class="th-tooltip" data-tooltip="Aktuální tržní cena jednoho kusu ETF v eurech (€). Ceny ETF se mění každou sekundu během obchodních hodin.">ⓘ</span>
+                </th>
+                <th scope="col">
+                  Hodnota
+                  <span class="th-tooltip" data-tooltip="Celková aktuální hodnota vaší pozice v eurech (€) = množství × aktuální cena. Toto je kolik byste dostali, pokud byste vše prodali právě teď.">ⓘ</span>
+                </th>
+                <th scope="col">
+                  P/L
+                  <span class="th-tooltip th-tooltip--right" data-tooltip="Profit &amp; Loss = zisk nebo ztráta v korunách (Kč). Zahrnuje jak pohyb ceny ETF, tak změny kurzu EUR/Kč. Červená = ztráta, zelená = zisk. Jde o nerealizovaný zisk – peníze dostanete až při prodeji.">ⓘ</span>
+                </th>
+                <th scope="col">
+                  P/L %
+                  <span class="th-tooltip th-tooltip--right" data-tooltip="Procentuální zisk nebo ztráta oproti vaší průměrné nákupní ceně. Například −3 % znamená, že ETF je nyní o 3 % levnější, než jste za něj zaplatili.">ⓘ</span>
+                </th>
+                <th scope="col">
+                  Váha
+                  <span class="th-tooltip th-tooltip--right" data-tooltip="Jakou část celého portfolia tato pozice tvoří. Např. 30 % znamená, že téměř třetina všech vašich peněz je v tomto ETF.">ⓘ</span>
+                </th>
               </tr>
             </thead>
             <tbody id="positions-tbody">
@@ -190,8 +208,8 @@
         </div>
       </section>
 
-      <!-- ETF Overlap -->
-      <section>
+      <!-- ETF Overlap – skryto (portfolio obsahuje WisdomTree AutoInvest ETF bez veřejného CSV) -->
+      <section class="hidden" aria-hidden="true">
         <div class="section-header">
           <h2>ETF překryv – skutečná expozice</h2>
           <button id="refresh-etf-btn" class="btn-secondary">Načíst ETF data</button>

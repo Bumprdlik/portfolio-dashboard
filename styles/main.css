@@ -474,6 +474,78 @@ table tbody tr:hover td { background: var(--bg-elevated); }
   padding: 32px 20px !important;
 }
 
+/* ── Tooltips v hlavičce tabulky ─────────────────────────────────────────────── */
+
+.th-tooltip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  cursor: help;
+  position: relative;
+  line-height: inherit;
+  vertical-align: middle;
+  translate: 0 -1px;
+}
+
+.th-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  width: 240px;
+  white-space: normal;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transition);
+  z-index: 100;
+}
+
+.th-tooltip::before {
+  content: '';
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-bottom-color: var(--border);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--transition);
+  z-index: 101;
+}
+
+.th-tooltip:hover::after,
+.th-tooltip:hover::before {
+  opacity: 1;
+}
+
+/* Varianty pro pravé sloupce – tooltip se otevírá doleva */
+.th-tooltip--right::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.th-tooltip--right::before {
+  left: auto;
+  right: 6px;
+  transform: none;
+}
+
 /* ── ETF Overlap ─────────────────────────────────────────────────────────────── */
 
 .etf-table-wrapper {

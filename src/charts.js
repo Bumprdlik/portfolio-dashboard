@@ -112,8 +112,9 @@ export function updatePerformanceChart(portfolioHistory, benchmarkHistory = [], 
   // Normalizujeme benchmark na procentuální změnu od začátku
   const normalize = (arr) => {
     if (!arr.length) return [];
-    const base = arr[0].value;
-    return arr.map((p) => ((p.value - base) / base) * 100);
+    const base = arr.find((p) => p.value != null)?.value;
+    if (!base) return arr.map(() => null);
+    return arr.map((p) => (p.value != null ? ((p.value - base) / base) * 100 : null));
   };
 
   const portfolioPct = normalize(portfolioHistory);
@@ -131,6 +132,7 @@ export function updatePerformanceChart(portfolioHistory, benchmarkHistory = [], 
       pointHoverRadius: 5,
       tension: 0.3,
       fill: true,
+      spanGaps: false,
       yAxisID: 'y',
     },
     ...(portfolioPct.length
@@ -225,9 +227,9 @@ function renderPositionsTable(currency = 'EUR') {
             ${esc(pos.fullName ?? pos.ticker ?? '')}
           </td>
           <td class="num">${formatNum(pos.quantity ?? 0, 4)}</td>
-          <td class="num">${formatCurrency(pos.currentPrice ?? 0, currency)}</td>
-          <td class="num bold">${formatCurrency(pos.currentValue ?? 0, currency)}</td>
-          <td class="num ${plClass}">${plAbs >= 0 ? '+' : ''}${formatCurrency(plAbs, currency)}</td>
+          <td class="num">${formatCurrency(pos.currentPrice ?? 0, pos.currencyCode ?? 'EUR')}</td>
+          <td class="num bold">${formatCurrency(pos.currentValue ?? 0, pos.currencyCode ?? 'EUR')}</td>
+          <td class="num ${plClass}">${plAbs >= 0 ? '+' : ''}${formatCurrency(plAbs, 'CZK')}</td>
           <td class="num ${plClass}">${plAbs >= 0 ? '+' : ''}${plPct.toFixed(2)} %</td>
           <td class="weight-cell">
             <span class="weight-pct">${weight.toFixed(1)} %</span>
@@ -251,7 +253,6 @@ function setupTableSort(currency) {
   thead.querySelectorAll('th').forEach((th, i) => {
     if (!sortKeys[i]) return;
     th.style.cursor = 'pointer';
-    th.title = 'Řadit';
     th.addEventListener('click', () => {
       if (_sortKey === sortKeys[i]) {
         _sortDir *= -1;

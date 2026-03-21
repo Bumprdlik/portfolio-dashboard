@@ -193,6 +193,26 @@ function setOfflineBadge(offline) {
 // currentValue je proto v EUR; pro Kč hodnoty používáme accountCash.total
 
 function normalizePositions(rawPositions) {
+  console.group('[T212] RAW pozice z API (/equity/portfolio)');
+  console.log(`Počet pozic: ${rawPositions.length}`);
+  if (rawPositions.length > 0) {
+    console.log('Ukázka první pozice (raw):', rawPositions[0]);
+    console.log('Klíče raw pozice:', Object.keys(rawPositions[0]));
+    console.log('ℹ️  Pozice NEMAJÍ currencyCode – T212 API ho nevrací. Defaultujeme na EUR (ceny jsou vždy v EUR).');
+    console.table(rawPositions.map((p) => ({
+      ticker:       p.ticker,
+      'množství (quantity)':     p.quantity,        // počet kusů/podílů
+      'cena EUR (currentPrice)': p.currentPrice,    // aktuální cena v EUR
+      'avg cena EUR (averagePrice)': p.averagePrice,// průměrná nákupní cena v EUR
+      'hodnota EUR (qty×price)': (p.quantity ?? 0) * (p.currentPrice ?? 0),
+      'P&L Kč (ppl)':    p.ppl,     // nerealizovaný P&L v CZK
+      'FX P&L Kč (fxPpl)': p.fxPpl, // měnový P&L v CZK
+      'P&L celkem Kč':   (p.ppl ?? 0) + (p.fxPpl ?? 0),
+      'měna → vždy EUR': 'EUR',
+    })));
+  }
+  console.groupEnd();
+
   return rawPositions.map((pos) => ({
     ...pos,
     // Hodnota pozice v EUR (obchodní měna nástroje)
@@ -237,6 +257,23 @@ async function fetchAndRender() {
 
     setOfflineBadge(isOffline);
     if (isOffline) showToast('Zobrazuji offline data z cache.', 'warning', 4000);
+
+    console.group('[T212] accountInfo (/equity/account/info)');
+    console.log(accountInfo);
+    console.groupEnd();
+
+    console.group('[T212] accountCash (/equity/account/cash)');
+    console.log(accountCash);
+    console.table([{
+      'celková hodnota (total)':    accountCash?.total,
+      'investováno (invested)':     accountCash?.invested,
+      'volná hotovost (free)':      accountCash?.free,
+      'nerealizovaný P&L (ppl)':    accountCash?.ppl,
+      'realizovaný P&L (result)':   accountCash?.result,
+      'blokováno (blocked)':        accountCash?.blocked,
+      'měna':                       accountCash?.currencyCode,
+    }]);
+    console.groupEnd();
 
     state.positions = normalizePositions(Array.isArray(positions) ? positions : []);
     state.accountInfo = accountInfo;
@@ -348,28 +385,30 @@ function renderPositionsSection({ positions = [], currency = 'EUR' }) {
 function renderPerformanceChart(data = state) {
   const orders = data.orders ?? state.orders;
   const positions = data.positions ?? state.positions;
+  const accountCash = data.accountCash ?? state.accountCash;
   if (!orders.length && !positions.length) return;
 
-  // Rekonstrukce hodnoty portfolia z příkazů
-  const portfolioHistory = buildPortfolioHistory(orders, positions);
+  const portfolioHistory = buildPortfolioHistory(orders, accountCash);
   updatePerformanceChart(portfolioHistory, [], state.currency);
 }
 
 /**
- * Zjednodušená rekonstrukce hodnoty portfolia z příkazů.
- * Vrací posledních N měsíců bodů.
+ * Rekonstrukce vývoje portfolia z příkazů v CZK.
+ * Historické body = kumulativně investovaná CZK.
+ * Dnešní bod = skutečná hodnota portfolia z accountCash.total (CZK).
  */
-function buildPortfolioHistory(orders, positions) {
+function buildPortfolioHistory(orders, accountCash) {
   if (!orders.length) return [];
 
-  // Skupinujeme po dnech
+  // Skupinujeme investované CZK po dnech (walletImpact.netValue)
   const dayMap = new Map();
   for (const order of orders) {
-    const date = (order.dateExecuted ?? order.dateCreated ?? '').split('T')[0];
+    const date = (order.fill?.filledAt ?? order.order?.createdAt ?? '').split('T')[0];
     if (!date) continue;
-    const amount = (order.filledQuantity ?? order.quantity ?? 0) * (order.fillPrice ?? order.limitPrice ?? 0);
+    const czk = Math.abs(order.fill?.walletImpact?.netValue ?? order.order?.filledValue ?? 0);
+    const side = order.order?.side ?? 'BUY';
     const prev = dayMap.get(date) ?? 0;
-    dayMap.set(date, prev + (order.type === 'SELL' ? -amount : amount));
+    dayMap.set(date, prev + (side === 'SELL' ? -czk : czk));
   }
 
   // Kumulativní součet
@@ -380,9 +419,9 @@ function buildPortfolioHistory(orders, positions) {
     return { date, value: cumulative };
   });
 
-  // Přidáme dnešní reálnou hodnotu
+  // Dnešní bod = reálná tržní hodnota portfolia v CZK
   const today = new Date().toISOString().split('T')[0];
-  const totalValue = positions.reduce((s, p) => s + (p.currentValue ?? 0), 0);
+  const totalValue = accountCash?.total ?? 0;
   if (totalValue > 0 && (history.length === 0 || history[history.length - 1].date !== today)) {
     history.push({ date: today, value: totalValue });
   }
@@ -623,7 +662,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function filterHistoryByPeriod(orders, positions, period) {
-  const history = buildPortfolioHistory(orders, positions);
+  const history = buildPortfolioHistory(orders, state.accountCash);
   if (!history.length) return history;
 
   const now = new Date();
@@ -632,10 +671,22 @@ function filterHistoryByPeriod(orders, positions, period) {
     '3M': new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()),
     '6M': new Date(now.getFullYear(), now.getMonth() - 6, now.getDate()),
     '1Y': new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()),
-    'ALL': new Date(0),
-  }[period] ?? new Date(0);
+    'ALL': new Date(history[0].date),
+  }[period] ?? new Date(history[0].date);
 
-  const cutoffStr = cutoff.toISOString().split('T')[0];
-  return history.filter((p) => p.date >= cutoffStr);
+  // Mapa existujících dat
+  const dataMap = new Map(history.map((p) => [p.date, p.value]));
+
+  // Generuj všechny dny od cutoff do dnes — správné časové rozložení na ose X
+  const result = [];
+  const cursor = new Date(cutoff);
+  const todayStr = now.toISOString().split('T')[0];
+  while (cursor.toISOString().split('T')[0] <= todayStr) {
+    const dateStr = cursor.toISOString().split('T')[0];
+    result.push({ date: dateStr, value: dataMap.get(dateStr) ?? null });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return result;
 }
 
