@@ -37,7 +37,7 @@ PWA dashboard pro sledování Trading 212 portfolia. Čistě statická aplikace 
    | ❌ Pies - Read | Není potřeba |
    | ❌ Pies - Write | **Nezaškrtávat** |
 
-5. Zkopírujte **API Key** – uloží se jen jednou, Secret nechte prázdný!
+5. Zkopírujte **API Key i Secret** – oba se zobrazí jen jednou při vytvoření, poté je nelze znovu zobrazit!
 
 > **Bezpečnost:** API klíč je uložen pouze v `localStorage` vašeho prohlížeče.
 > Nikam se neodesílá kromě Trading 212 API (přes váš Cloudflare Worker).
@@ -120,8 +120,8 @@ Aplikace podporuje dva módy:
 
 | Mód | Popis |
 |-----|-------|
-| **API Key only** | Nechte Secret prázdný – použije `Authorization: Bearer <api_key>` |
-| **Basic Auth** | Vyplňte Secret – použije `Authorization: Basic base64(key:secret)` |
+| **API Key + Secret** | Vyplňte obě pole – použije `Authorization: Basic base64(key:secret)` |
+| **API Key only** | Nechte Secret prázdný – použije `Authorization: Bearer <api_key>` (jen pokud T212 Secret nevygenerovalo) |
 
 ### ETF overlap
 
