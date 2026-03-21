@@ -20,7 +20,7 @@
   .info-tooltip::after {
     content: attr(data-tooltip);
     position: absolute;
-    bottom: calc(100% + 8px);
+    top: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%);
     background: var(--bg-elevated);
@@ -38,21 +38,21 @@
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.15s ease;
-    z-index: 200;
+    z-index: 500;
   }
 
   .info-tooltip::before {
     content: '';
     position: absolute;
-    bottom: calc(100% + 2px);
+    top: calc(100% + 2px);
     left: 50%;
     transform: translateX(-50%);
     border: 5px solid transparent;
-    border-top-color: var(--border);
+    border-bottom-color: var(--border);
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.15s ease;
-    z-index: 201;
+    z-index: 501;
   }
 
   .info-tooltip:hover::after,

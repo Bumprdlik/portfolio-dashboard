@@ -374,6 +374,8 @@ h3 {
   overflow-x: auto;
 }
 
+table thead { position: relative; z-index: 10; }
+
 table th {
   text-align: left;
   font-size: 0.72rem;
@@ -386,6 +388,7 @@ table th {
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
   user-select: none;
+  position: relative;
 }
 
 table td {
@@ -513,7 +516,7 @@ table tbody tr:hover td { background: var(--bg-elevated); }
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--transition);
-  z-index: 100;
+  z-index: 500;
 }
 
 .th-tooltip::before {
@@ -527,7 +530,7 @@ table tbody tr:hover td { background: var(--bg-elevated); }
   pointer-events: none;
   opacity: 0;
   transition: opacity var(--transition);
-  z-index: 101;
+  z-index: 501;
 }
 
 .th-tooltip:hover::after,
