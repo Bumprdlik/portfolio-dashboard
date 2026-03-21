@@ -1,6 +1,7 @@
 <script>
   import { setCredentials, setProxyUrl } from '../lib/api.js';
   import { showToast } from '../stores/toasts.js';
+  import { saveCreds } from '../lib/storage.js';
 
   export let onSuccess;
 
@@ -10,9 +11,7 @@
 
   function submit() {
     if (!apiKey.trim()) { showToast('API klíč je povinný.', 'error'); return; }
-    localStorage.setItem('p212_credentials', JSON.stringify({ apiKey: apiKey.trim(), apiSecret: apiSecret.trim() }));
-    if (proxyUrl.trim()) localStorage.setItem('p212_proxy_url', proxyUrl.trim());
-    else localStorage.removeItem('p212_proxy_url');
+    saveCreds(apiKey.trim(), apiSecret.trim(), proxyUrl.trim());
     setCredentials(apiKey.trim(), apiSecret.trim());
     setProxyUrl(proxyUrl.trim());
     onSuccess?.();

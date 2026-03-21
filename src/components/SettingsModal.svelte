@@ -1,6 +1,7 @@
 <script>
   import { setCredentials, setProxyUrl } from '../lib/api.js';
   import { showToast } from '../stores/toasts.js';
+  import { LS_PROXY, loadCreds, saveCreds } from '../lib/storage.js';
 
   export let open = false;
   export let onSave;
@@ -10,16 +11,14 @@
   let proxyUrl  = '';
 
   $: if (open) {
-    const creds = JSON.parse(localStorage.getItem('p212_credentials') ?? '{}');
-    apiKey    = creds.apiKey    ?? '';
-    apiSecret = creds.apiSecret ?? '';
-    proxyUrl  = localStorage.getItem('p212_proxy_url') ?? '';
+    const creds = loadCreds();
+    apiKey    = creds?.apiKey    ?? '';
+    apiSecret = creds?.apiSecret ?? '';
+    proxyUrl  = localStorage.getItem(LS_PROXY) ?? '';
   }
 
   function save() {
-    localStorage.setItem('p212_credentials', JSON.stringify({ apiKey: apiKey.trim(), apiSecret: apiSecret.trim() }));
-    if (proxyUrl.trim()) localStorage.setItem('p212_proxy_url', proxyUrl.trim());
-    else localStorage.removeItem('p212_proxy_url');
+    saveCreds(apiKey.trim(), apiSecret.trim(), proxyUrl.trim());
     setCredentials(apiKey.trim(), apiSecret.trim());
     setProxyUrl(proxyUrl.trim());
     open = false;

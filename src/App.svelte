@@ -17,12 +17,9 @@
   import OnboardingModal  from './components/OnboardingModal.svelte';
   import SettingsModal    from './components/SettingsModal.svelte';
   import ToastContainer   from './components/ToastContainer.svelte';
+  import { LS_THEME, LS_PROXY, LS_CACHE, loadCreds } from './lib/storage.js';
 
   const REFRESH_MS = 60_000;
-  const LS_CREDS   = 'p212_credentials';
-  const LS_PROXY   = 'p212_proxy_url';
-  const LS_CACHE   = 'p212_data_cache';
-  const LS_THEME   = 'p212_theme';
 
   let hasCredentials = false;
   let settingsOpen   = false;
@@ -41,15 +38,11 @@
   // ── Přihlašovací údaje ────────────────────────────────────────────────────────
 
   function loadAndApplyCreds() {
-    try {
-      const raw = localStorage.getItem(LS_CREDS);
-      if (!raw) return false;
-      const { apiKey, apiSecret } = JSON.parse(raw);
-      if (!apiKey) return false;
-      setCredentials(apiKey, apiSecret ?? '');
-      setProxyUrl(localStorage.getItem(LS_PROXY) ?? '');
-      return true;
-    } catch { return false; }
+    const creds = loadCreds();
+    if (!creds) return false;
+    setCredentials(creds.apiKey, creds.apiSecret ?? '');
+    setProxyUrl(localStorage.getItem(LS_PROXY) ?? '');
+    return true;
   }
 
   // ── Fetch dat ─────────────────────────────────────────────────────────────────
@@ -167,6 +160,14 @@
 
   // ── Init ──────────────────────────────────────────────────────────────────────
 
+  function startApp() {
+    loadCache();
+    fetchAll();
+    refreshTimer = setInterval(fetchAll, REFRESH_MS);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+  }
+
   onMount(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -177,14 +178,7 @@
     }
 
     hasCredentials = loadAndApplyCreds();
-    if (!hasCredentials) return;
-
-    loadCache();
-    fetchAll();
-    refreshTimer = setInterval(fetchAll, REFRESH_MS);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    if (hasCredentials) startApp();
   });
 
   onDestroy(() => {
@@ -198,8 +192,7 @@
 
   function onOnboardingSuccess() {
     hasCredentials = true;
-    fetchAll();
-    refreshTimer = setInterval(fetchAll, REFRESH_MS);
+    startApp();
   }
 </script>
 
