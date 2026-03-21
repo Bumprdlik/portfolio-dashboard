@@ -37,26 +37,26 @@
 {#if open}
   <!-- svelte-ignore a11y-click-events-have-key-events -->
   <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="modal-overlay" on:click|self={() => open = false}>
-    <div class="modal" role="dialog" aria-modal="true" aria-label="Nastavení">
+  <div class="modal" on:click|self={() => open = false}>
+    <div class="modal-content" role="dialog" aria-modal="true" aria-label="Nastavení">
       <div class="modal-header">
         <h2>Nastavení</h2>
         <button class="modal-close" on:click={() => open = false} aria-label="Zavřít">×</button>
       </div>
       <form on:submit|preventDefault={save}>
-        <label>
-          API klíč
-          <input type="text" bind:value={apiKey} placeholder="Vložte API klíč…" />
-        </label>
-        <label>
-          API secret
-          <input type="text" bind:value={apiSecret} placeholder="Vložte API secret…" />
-        </label>
-        <label>
-          CORS Proxy URL
-          <input type="url" bind:value={proxyUrl} placeholder="https://portfolio212-proxy.workers.dev" />
-        </label>
-        <div class="modal-actions">
+        <div class="form-group">
+          <label for="st-api-key">API klíč</label>
+          <input id="st-api-key" type="text" bind:value={apiKey} placeholder="Vložte API klíč…" />
+        </div>
+        <div class="form-group">
+          <label for="st-api-secret">API secret</label>
+          <input id="st-api-secret" type="text" bind:value={apiSecret} placeholder="Vložte API secret…" />
+        </div>
+        <div class="form-group">
+          <label for="st-proxy">CORS Proxy URL</label>
+          <input id="st-proxy" type="url" bind:value={proxyUrl} placeholder="https://portfolio212-proxy.workers.dev" />
+        </div>
+        <div class="form-actions">
           <button type="submit" class="btn-primary">Uložit</button>
           <button type="button" class="btn-danger" on:click={clearData}>Smazat data</button>
         </div>

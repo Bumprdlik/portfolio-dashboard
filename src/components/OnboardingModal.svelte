@@ -19,25 +19,27 @@
   }
 </script>
 
-<div class="modal-overlay">
-  <div class="modal">
+<div class="modal">
+  <div class="modal-content">
     <h2>Vítejte v Portfolio 212</h2>
     <p>Zadejte Trading 212 API klíč pro přístup k datům portfolia.</p>
     <form on:submit|preventDefault={submit}>
-      <label>
-        API klíč <span class="required">*</span>
-        <input type="text" bind:value={apiKey} placeholder="Vložte API klíč…" required />
-      </label>
-      <label>
-        API secret
-        <input type="text" bind:value={apiSecret} placeholder="Vložte API secret…" />
-      </label>
-      <label>
-        CORS Proxy URL
-        <input type="url" bind:value={proxyUrl} placeholder="https://portfolio212-proxy.workers.dev" />
-        <span class="hint">Cloudflare Worker proxy pro přístup k T212 API z prohlížeče.</span>
-      </label>
-      <button type="submit" class="btn-primary">Připojit portfolio</button>
+      <div class="form-group">
+        <label for="ob-api-key">API klíč *</label>
+        <input id="ob-api-key" type="text" bind:value={apiKey} placeholder="Vložte API klíč…" required />
+      </div>
+      <div class="form-group">
+        <label for="ob-api-secret">API secret</label>
+        <input id="ob-api-secret" type="text" bind:value={apiSecret} placeholder="Vložte API secret…" />
+      </div>
+      <div class="form-group">
+        <label for="ob-proxy">CORS Proxy URL</label>
+        <input id="ob-proxy" type="url" bind:value={proxyUrl} placeholder="https://portfolio212-proxy.workers.dev" />
+        <span class="form-hint">Cloudflare Worker proxy pro přístup k T212 API z prohlížeče.</span>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary">Připojit portfolio</button>
+      </div>
     </form>
   </div>
 </div>
