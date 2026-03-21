@@ -234,6 +234,7 @@ section { margin-bottom: 28px; }
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   margin-top: 20px;
+  margin-bottom: 28px;
 }
 
 .metric-card {

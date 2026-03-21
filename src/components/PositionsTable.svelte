@@ -27,8 +27,16 @@
     )
     .sort((a, b) => sortDir * compare(a[sortKey], b[sortKey]));
 
-  const SORT_KEYS = [null, 'fullName', 'quantity', 'currentPrice', 'currentValue', null, null, 'currentValue'];
-  const HEADERS   = ['Ticker', 'Název', 'Množství', 'Cena', 'Hodnota', 'P&L', 'P&L %', 'Váha'];
+  const COLUMNS = [
+    { label: 'Ticker',   key: null,           tooltip: 'Obchodní symbol (zkratka) akcie nebo ETF fondu.' },
+    { label: 'Název',    key: 'fullName',      tooltip: 'Celý název společnosti nebo fondu.' },
+    { label: 'Množství', key: 'quantity',      tooltip: 'Počet kusů nebo podílů, které vlastníte.' },
+    { label: 'Cena',     key: 'currentPrice',  tooltip: 'Aktuální tržní cena jednoho kusu v EUR.' },
+    { label: 'Hodnota',  key: 'currentValue',  tooltip: 'Aktuální tržní hodnota celé pozice (množství × cena) v EUR.' },
+    { label: 'P&L',      key: null,            tooltip: 'Profit & Loss: nerealizovaný zisk nebo ztráta v CZK. Zahrnuje i měnový dopad EUR/CZK (fxPpl).' },
+    { label: 'P&L %',    key: null,            tooltip: 'Procentuální zisk nebo ztráta oproti průměrné nákupní ceně.' },
+    { label: 'Váha',     key: 'currentValue',  tooltip: 'Podíl této pozice na celkové hodnotě portfolia v procentech.' },
+  ];
 </script>
 
 <section class="card">
@@ -46,15 +54,16 @@
     <table id="positions-table">
       <thead>
         <tr>
-          {#each HEADERS as header, i}
+          {#each COLUMNS as col}
             <th
-              class:sortable={SORT_KEYS[i]}
-              on:click={() => SORT_KEYS[i] && sort(SORT_KEYS[i])}
+              class:sortable={col.key}
+              on:click={() => col.key && sort(col.key)}
             >
-              {header}
-              {#if SORT_KEYS[i] === sortKey}
+              {col.label}
+              {#if col.key === sortKey}
                 <span class="sort-arrow">{sortDir === -1 ? '↓' : '↑'}</span>
               {/if}
+              <span class="th-tooltip" data-tooltip={col.tooltip}>?</span>
             </th>
           {/each}
         </tr>
