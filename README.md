@@ -6,9 +6,8 @@ PWA dashboard pro sledování Trading 212 portfolia. Čistě statická aplikace 
 
 - **Realtime přehled** – hodnota portfolia, celkový výnos, dividendy YTD, počet pozic
 - **Výkonnostní graf** – vývoj portfolia vs. S&P 500 benchmark (1M / 3M / 6M / 1R / Vše)
-- **Diverzifikace** – donutové grafy sektorů, zemí a měn
 - **Tabulka pozic** – seřaditelná, prohledávatelná, s P/L a váhovými progress bary
-- **ETF překryv** – skutečná expozice = přímá pozice + expozice přes ETF
+- **ETF překryv** – skutečná expozice = přímá pozice + expozice přes ETF (pouze ETF s veřejným CSV, např. iShares)
 - **Dividendy** – sloupcový graf po měsících s rozpadem na tickery
 - **PWA** – instalovatelné, offline podpora s cached daty
 - **Dark / Light mode** – automaticky dle systému, přepínatelné ručně
@@ -128,6 +127,9 @@ Aplikace podporuje dva módy:
 
 Funkce ETF překryvu automaticky detekuje ETF v portfoliu a stáhne jejich složení z iShares.
 Podporované ETF: `IWDA`, `CSPX`, `SWDA`, `IUSA`, `EQQQ`, `IUSQ` a další.
+
+> **Poznámka:** WisdomTree AutoInvest ETF (suffix `_EQ`, např. `QGRWd_EQ`) nemají veřejné CSV –
+> sekce ETF překryvu zobrazuje pouze přímé pozice v ETF z katalogu.
 
 Pro přidání vlastního ETF editujte `ETF_CATALOG` v `src/etf.js`:
 
