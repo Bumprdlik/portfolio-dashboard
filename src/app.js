@@ -21,6 +21,7 @@ import {
   updatePositionsTable,
   updateETFOverlapTable,
   formatCurrency,
+  setPerformanceChartLoading,
 } from './charts.js';
 
 // ── Konstanty ─────────────────────────────────────────────────────────────────
@@ -68,6 +69,7 @@ async function init() {
   hideOnboarding();
   showApp();
   initCharts();
+  setPerformanceChartLoading(true);
   showLoadingSkeleton(true);
 
   // Načteme cache ihned pro fast first paint
@@ -390,17 +392,25 @@ function renderPerformanceChart(data = state) {
   const accountCash = data.accountCash ?? state.accountCash;
   if (!orders.length && !positions.length) return;
 
-  const portfolioHistory = buildPortfolioHistory(orders, accountCash);
-  updatePerformanceChart(portfolioHistory, [], state.currency);
+  const { history, currentValue } = buildPortfolioHistory(orders, accountCash);
+  if (history.length > 0) setPerformanceChartLoading(false);
+  updatePerformanceChart(history, currentValue, [], 'CZK');
 }
 
 /**
  * Rekonstrukce vývoje portfolia z příkazů v CZK.
- * Historické body = kumulativně investovaná CZK.
- * Dnešní bod = skutečná hodnota portfolia z accountCash.total (CZK).
+ * Vrací:
+ *   history      – kumulativně investované CZK po dnech (včetně dnešku)
+ *   currentValue – skutečná hodnota portfolia dnes z accountCash.total (CZK)
+ *
+ * Graf pak zobrazuje dvě čáry: co bylo vloženo vs. co to dnes stojí.
  */
 function buildPortfolioHistory(orders, accountCash) {
-  if (!orders.length) return [];
+  const currentValue = accountCash?.total != null
+    ? accountCash.total - (accountCash.free ?? 0)
+    : 0;
+
+  if (!orders.length) return { history: [], currentValue };
 
   // Skupinujeme investované CZK po dnech (walletImpact.netValue)
   const dayMap = new Map();
@@ -413,7 +423,7 @@ function buildPortfolioHistory(orders, accountCash) {
     dayMap.set(date, prev + (side === 'SELL' ? -czk : czk));
   }
 
-  // Kumulativní součet
+  // Kumulativní součet investic
   const sorted = [...dayMap.entries()].sort(([a], [b]) => a.localeCompare(b));
   let cumulative = 0;
   const history = sorted.map(([date, delta]) => {
@@ -421,14 +431,13 @@ function buildPortfolioHistory(orders, accountCash) {
     return { date, value: cumulative };
   });
 
-  // Dnešní bod = hodnota investic bez hotovosti (total - free)
+  // Přidáme dnešní bod do investiční linie (stejná kumulativní hodnota, jen doplníme datum)
   const today = new Date().toISOString().split('T')[0];
-  const totalValue = accountCash?.total != null ? accountCash.total - (accountCash.free ?? 0) : 0;
-  if (totalValue > 0 && (history.length === 0 || history[history.length - 1].date !== today)) {
-    history.push({ date: today, value: totalValue });
+  if (history.length > 0 && history[history.length - 1].date !== today) {
+    history.push({ date: today, value: cumulative });
   }
 
-  return history;
+  return { history, currentValue };
 }
 
 // ── ETF Překryv ───────────────────────────────────────────────────────────────
@@ -578,6 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hideOnboarding();
     showApp();
     initCharts();
+    setPerformanceChartLoading(true);
     showLoadingSkeleton(true);
     await fetchAndRender();
     startAutoRefresh();
@@ -642,8 +652,8 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelectorAll('.period-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       const period = btn.dataset.period;
-      const filtered = filterHistoryByPeriod(state.orders, state.positions, period);
-      updatePerformanceChart(filtered, [], state.currency);
+      const { history, currentValue } = filterHistoryByPeriod(state.orders, state.positions, period);
+      updatePerformanceChart(history, currentValue, [], 'CZK');
     });
   });
 
@@ -664,31 +674,43 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function filterHistoryByPeriod(orders, positions, period) {
-  const history = buildPortfolioHistory(orders, state.accountCash);
-  if (!history.length) return history;
+  const { history, currentValue } = buildPortfolioHistory(orders, state.accountCash);
+  if (!history.length) return { history, currentValue };
 
   const now = new Date();
+  const firstDate = new Date(history[0].date);
   const cutoff = {
     '1M': new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()),
     '3M': new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()),
     '6M': new Date(now.getFullYear(), now.getMonth() - 6, now.getDate()),
     '1Y': new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()),
-    'ALL': new Date(history[0].date),
-  }[period] ?? new Date(history[0].date);
+    'ALL': firstDate,
+  }[period] ?? firstDate;
 
-  // Mapa existujících dat
+  // Pokud cutoff předchází prvnímu skutečnému příkazu, začneme od prvního příkazu
+  const effectiveCutoff = cutoff < firstDate ? firstDate : cutoff;
+
+  // Mapa kumulativně investovaných hodnot po dnech
   const dataMap = new Map(history.map((p) => [p.date, p.value]));
 
-  // Generuj všechny dny od cutoff do dnes — správné časové rozložení na ose X
+  // Najdeme poslední známou hodnotu před effectiveCutoff (pro carry-forward)
+  let lastKnownValue = null;
+  for (const [date, value] of [...dataMap.entries()].sort()) {
+    if (date < effectiveCutoff.toISOString().split('T')[0]) lastKnownValue = value;
+    else break;
+  }
+
+  // Generuj všechny dny od effectiveCutoff do dnes s carry-forward hodnotou
   const result = [];
-  const cursor = new Date(cutoff);
+  const cursor = new Date(effectiveCutoff);
   const todayStr = now.toISOString().split('T')[0];
   while (cursor.toISOString().split('T')[0] <= todayStr) {
     const dateStr = cursor.toISOString().split('T')[0];
-    result.push({ date: dateStr, value: dataMap.get(dateStr) ?? null });
+    if (dataMap.has(dateStr)) lastKnownValue = dataMap.get(dateStr);
+    result.push({ date: dateStr, value: lastKnownValue });
     cursor.setDate(cursor.getDate() + 1);
   }
 
-  return result;
+  return { history: result, currentValue };
 }
 

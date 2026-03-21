@@ -40,6 +40,51 @@ function destroyChart(id) {
   }
 }
 
+// ── Plugin: svislý konektor P&L ──────────────────────────────────────────────
+
+const pnlConnectorPlugin = {
+  id: 'pnlConnector',
+  afterDatasetsDraw(chart) {
+    const opts = chart.options.plugins?.pnlConnector;
+    if (!opts?.enabled || opts.investedValue == null || opts.portfolioValue == null) return;
+
+    const { ctx, scales, data } = chart;
+    const xScale = scales.x;
+    const yScale = scales.y;
+    const lastIdx = data.labels.length - 1;
+    if (lastIdx < 0) return;
+
+    const xPos = xScale.getPixelForValue(data.labels[lastIdx]);
+    const yInvested = yScale.getPixelForValue(opts.investedValue);
+    const yPortfolio = yScale.getPixelForValue(opts.portfolioValue);
+    const pnl = opts.portfolioValue - opts.investedValue;
+    const color = pnl >= 0 ? '#43e97b' : '#e94560';
+
+    ctx.save();
+
+    // Svislá čárkovaná linka
+    ctx.beginPath();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = color + 'bb';
+    ctx.lineWidth = 1.5;
+    ctx.moveTo(xPos, Math.min(yInvested, yPortfolio));
+    ctx.lineTo(xPos, Math.max(yInvested, yPortfolio));
+    ctx.stroke();
+
+    // P&L label uprostřed linky
+    const sign = pnl >= 0 ? '+' : '';
+    const label = `${sign}${formatCurrencyShort(pnl)} CZK`;
+    ctx.setLineDash([]);
+    ctx.font = "bold 11px 'Inter', -apple-system, sans-serif";
+    ctx.fillStyle = color;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, xPos - 8, (yInvested + yPortfolio) / 2);
+
+    ctx.restore();
+  },
+};
+
 // ── Výkonnostní line chart ────────────────────────────────────────────────────
 
 export function initPerformanceChart() {
@@ -49,6 +94,7 @@ export function initPerformanceChart() {
 
   charts.performance = new Chart(ctx, {
     type: 'line',
+    plugins: [pnlConnectorPlugin],
     data: { labels: [], datasets: [] },
     options: {
       responsive: true,
@@ -65,8 +111,9 @@ export function initPerformanceChart() {
           borderColor: isDark() ? '#2d3561' : '#e0e4ef',
           borderWidth: 1,
           padding: 12,
+          filter: (item) => item.parsed.y !== null,
           callbacks: {
-            label: (ctx) => ` ${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y)}`,
+            label: (ctx) => ` ${ctx.dataset.label}: ${formatCurrency(ctx.parsed.y, 'CZK')}`,
           },
         },
       },
@@ -99,11 +146,12 @@ export function initPerformanceChart() {
 }
 
 /**
- * @param {Array<{date: string, value: number}>} portfolioHistory
+ * @param {Array<{date: string, value: number}>} portfolioHistory - kumulativně investované CZK
+ * @param {number} currentValue - skutečná hodnota portfolia dnes (CZK)
  * @param {Array<{date: string, value: number}>} benchmarkHistory - S&P 500
  * @param {string} currency
  */
-export function updatePerformanceChart(portfolioHistory, benchmarkHistory = [], currency = 'EUR') {
+export function updatePerformanceChart(portfolioHistory, currentValue = 0, benchmarkHistory = [], currency = 'CZK') {
   const chart = charts.performance;
   if (!chart) return;
 
@@ -117,36 +165,65 @@ export function updatePerformanceChart(portfolioHistory, benchmarkHistory = [], 
     return arr.map((p) => (p.value != null ? ((p.value - base) / base) * 100 : null));
   };
 
-  const portfolioPct = normalize(portfolioHistory);
   const benchmarkPct = normalize(benchmarkHistory);
+
+  const lastInvestedValue = portfolioHistory.length > 0
+    ? (portfolioHistory[portfolioHistory.length - 1].value ?? 0)
+    : 0;
+  const pnl = currentValue - lastInvestedValue;
+  const pnlColor = pnl >= 0 ? '#43e97b' : '#e94560';
+
+  // Hodnota portfolia: linie od prvního dne (hodnota = investováno) do dnešního dne (aktuální hodnota)
+  const firstNonNullIdx = portfolioHistory.findIndex((p) => p.value != null);
+  const currentValueData = portfolioHistory.map((_, i) => {
+    if (i === firstNonNullIdx) return portfolioHistory[firstNonNullIdx].value;
+    if (i === portfolioHistory.length - 1) return currentValue;
+    return null;
+  });
+
+  // Nastavení P&L connector pluginu
+  chart.options.plugins.pnlConnector = {
+    enabled: currentValue > 0 && lastInvestedValue > 0,
+    investedValue: lastInvestedValue,
+    portfolioValue: currentValue,
+  };
+
+  chart.options.scales.yRight.display = benchmarkPct.length > 0;
 
   chart.data.labels = labels;
   chart.data.datasets = [
     {
-      label: `Portfolio (${currency})`,
+      label: `Investováno (${currency})`,
       data: portfolioHistory.map((p) => p.value),
       borderColor: '#4facfe',
       backgroundColor: createGradient(chart.ctx, chart.chartArea, '#4facfe'),
-      borderWidth: 2.5,
+      borderWidth: 2,
+      borderDash: [5, 4],
       pointRadius: 0,
-      pointHoverRadius: 5,
+      pointHoverRadius: 4,
       tension: 0.3,
       fill: true,
       spanGaps: false,
       yAxisID: 'y',
     },
-    ...(portfolioPct.length
+    ...(currentValue > 0
       ? [{
-          label: 'Portfolio %',
-          data: portfolioPct,
-          borderColor: '#00f2fe',
-          backgroundColor: 'transparent',
-          borderWidth: 1.5,
-          borderDash: [4, 3],
-          pointRadius: 0,
-          tension: 0.3,
-          yAxisID: 'yRight',
-          hidden: true,
+          label: `Hodnota portfolia dnes (${currency})`,
+          data: currentValueData,
+          borderColor: pnlColor,
+          backgroundColor: pnlColor,
+          borderWidth: 2,
+          pointRadius: portfolioHistory.map((_, i) =>
+            i === firstNonNullIdx || i === portfolioHistory.length - 1 ? 7 : 0
+          ),
+          pointHoverRadius: 10,
+          pointBorderColor: isDark() ? '#1a1d2e' : '#ffffff',
+          pointBorderWidth: 2,
+          pointStyle: 'circle',
+          tension: 0,
+          fill: false,
+          spanGaps: true,
+          yAxisID: 'y',
         }]
       : []),
     ...(benchmarkPct.length
@@ -310,6 +387,13 @@ export function updateETFOverlapTable(overlapData) {
 
 export function initCharts() {
   initPerformanceChart();
+}
+
+export function setPerformanceChartLoading(loading) {
+  const el = document.getElementById('performance-chart-loading');
+  if (!el) return;
+  el.classList.toggle('hidden', !loading);
+  el.closest('.chart-container')?.classList.toggle('is-loading', loading);
 }
 
 // Znovu inicializuje grafy po změně tématu
