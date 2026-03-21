@@ -347,9 +347,10 @@ function renderAllData(data) {
 }
 
 function renderMetricCards({ positions = [], accountCash, currency = 'CZK', dividends = [] }) {
-  // accountCash.total = přesná celková hodnota portfolia v účetní měně (Kč) – přímo z T212 API
-  const totalValue = accountCash?.total
-    ?? (positions.reduce((s, p) => s + (p.currentValue ?? 0), 0) + (accountCash?.free ?? 0));
+  // Hodnota portfolia = pouze investice, bez volné hotovosti (accountCash.total - accountCash.free)
+  const totalValue = accountCash?.total != null
+    ? accountCash.total - (accountCash.free ?? 0)
+    : positions.reduce((s, p) => s + (p.currentValue ?? 0), 0);
 
   // accountCash.invested = celková investovaná částka v Kč
   const totalInvested = accountCash?.invested ?? 0;
@@ -365,6 +366,7 @@ function renderMetricCards({ positions = [], accountCash, currency = 'CZK', divi
 
   setText('portfolio-value', formatCurrency(totalValue, currency));
   setText('portfolio-change', `Hotovost: ${formatCurrency(accountCash?.free ?? 0, currency)}`, '');
+  setText('account-total', `Celkem: ${formatCurrency(accountCash?.total ?? 0, currency)}`, '');
 
   const retSign = totalReturn >= 0 ? '+' : '';
   setText('total-return', `${retSign}${formatCurrency(totalReturn, currency)}`);
@@ -419,9 +421,9 @@ function buildPortfolioHistory(orders, accountCash) {
     return { date, value: cumulative };
   });
 
-  // Dnešní bod = reálná tržní hodnota portfolia v CZK
+  // Dnešní bod = hodnota investic bez hotovosti (total - free)
   const today = new Date().toISOString().split('T')[0];
-  const totalValue = accountCash?.total ?? 0;
+  const totalValue = accountCash?.total != null ? accountCash.total - (accountCash.free ?? 0) : 0;
   if (totalValue > 0 && (history.length === 0 || history[history.length - 1].date !== today)) {
     history.push({ date: today, value: totalValue });
   }
